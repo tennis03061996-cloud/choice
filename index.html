@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>どっちにする？ - 迷い解決ルーレット</title>
+    <!-- ユーザー指定のアイコン定義（Geminiが選定した「サイコロ・決断」をイメージしたアイコン） -->
+    <link rel="icon" href="https://img.icons8.com/fluency/48/dice.png" type="image/png">
+    <link rel="apple-touch-icon" href="https://img.icons8.com/fluency/192/dice.png">
+    
+    <style>
+        :root {
+            --bg-color: #f3e8ff; /* 楽しく迷いを解決するポップな薄いパープル */
+            --card-bg: #ffffff;
+            --text-main: #4c1d95;
+            --text-muted: #8b5cf6;
+            --primary: #8b5cf6;
+            --primary-hover: #7c3aed;
+            --accent: #ec4899;
+            --accent-hover: #db2777;
+            --border: #ddd6fe;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 500px;
+            background: var(--card-bg);
+            border-radius: 24px;
+            box-shadow: 0 15px 35px rgba(139, 92, 246, 0.15);
+            padding: 35px 25px;
+            text-align: center;
+        }
+
+        header {
+            margin-bottom: 25px;
+        }
+
+        header h1 {
+            font-size: 26px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        header p {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-top: 5px;
+        }
+
+        /* 選択肢入力 */
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .input-box {
+            flex-grow: 1;
+            padding: 12px 16px;
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            font-size: 16px;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .input-box:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
+        }
+
+        .btn-add {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 0 20px;
+            border-radius: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        .btn-add:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-add:active {
+            transform: scale(0.95);
+        }
+
+        /* 選択肢リスト */
+        .options-list {
+            list-style: none;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 30px;
+            min-height: 40px; /* 空の時のスペース確保 */
+        }
+
+        .option-chip {
+            background: #ede9fe;
+            color: var(--primary-hover);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .btn-delete {
+            background: none;
+            border: none;
+            color: #a78bfa;
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-delete:hover {
+            color: var(--accent);
+        }
+
+        /* 決断ボタン */
+        .btn-decide {
+            background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+            color: white;
+            border: none;
+            width: 100%;
+            padding: 16px;
+            border-radius: 16px;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(236, 72, 153, 0.3);
+            transition: all 0.2s;
+        }
+
+        .btn-decide:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(236, 72, 153, 0.4);
+        }
+
+        .btn-decide:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        .btn-decide:disabled {
+            background: #d1d5db;
+            box-shadow: none;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* 結果発表モーダル */
+        .result-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(76, 29, 149, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .result-overlay.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .result-content {
+            text-align: center;
+            color: white;
+            padding: 20px;
+        }
+
+        .result-label {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            letter-spacing: 2px;
+            color: #fbcfe8;
+        }
+
+        .result-text {
+            font-size: 48px;
+            font-weight: bold;
+            margin-bottom: 40px;
+            text-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            word-break: break-all;
+            padding: 0 20px;
+        }
+
+        /* ルーレット中の文字ブレ演出 */
+        .result-text.shuffling {
+            font-size: 36px;
+            opacity: 0.8;
+            filter: blur(1px);
+        }
+
+        .btn-close {
+            background: white;
+            color: var(--primary);
+            border: none;
+            padding: 12px 30px;
+            border-radius: 30px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .btn-close:hover {
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <header>
+            <h1>🎲 どっちにする？</h1>
+            <p>迷った時は運任せ！選択肢を入力して決断！</p>
+        </header>
+
+        <div class="input-group">
+            <input type="text" id="optionInput" class="input-box" placeholder="選択肢を入力 (例: カレー)">
+            <button id="addBtn" class="btn-add">追加</button>
+        </div>
+
+        <ul id="optionsList" class="options-list">
+            <!-- JavaScriptで動的に生成 -->
+        </ul>
+
+        <button id="decideBtn" class="btn-decide" disabled>選択肢を2つ以上入れてね</button>
+    </div>
+
+    <!-- 結果発表画面 -->
+    <div class="result-overlay" id="resultOverlay">
+        <div class="result-content">
+            <div class="result-label" id="resultLabel">天のお告げは...</div>
+            <div class="result-text" id="resultText">---</div>
+            <button class="btn-close" id="closeBtn" style="display: none;">決定！</button>
+        </div>
+    </div>
+
+    <script>
+        // 関数競合やグローバル汚染を防ぐ即時関数（プログラマーの鉄則！）
+        (function() {
+            'use strict';
+
+            // 状態管理
+            let state = {
+                options: []
+            };
+
+            // DOM要素
+            const dom = {
+                input: document.getElementById('optionInput'),
+                addBtn: document.getElementById('addBtn'),
+                list: document.getElementById('optionsList'),
+                decideBtn: document.getElementById('decideBtn'),
+                resultOverlay: document.getElementById('resultOverlay'),
+                resultLabel: document.getElementById('resultLabel'),
+                resultText: document.getElementById('resultText'),
+                closeBtn: document.getElementById('closeBtn')
+            };
+
+            // 初期化
+            function init() {
+                loadData();
+                renderList();
+                setupEventListeners();
+            }
+
+            // データの読み込み
+            function loadData() {
+                const saved = localStorage.getItem('decision_maker_options');
+                if (saved) {
+                    try {
+                        state.options = JSON.parse(saved);
+                    } catch (e) {
+                        state.options = [];
+                    }
+                }
+            }
+
+            // データの保存
+            function saveData() {
+                localStorage.setItem('decision_maker_options', JSON.stringify(state.options));
+            }
+
+            // セキュリティ対策（XSS防止）
+            function escapeHtml(str) {
+                return String(str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#039;');
+            }
+
+            // 選択肢の描画
+            function renderList() {
+                dom.list.innerHTML = '';
+                
+                state.options.forEach((opt, index) => {
+                    const li = document.createElement('li');
+                    li.className = 'option-chip';
+                    
+                    li.innerHTML = `
+                        <span>${escapeHtml(opt.text)}</span>
+                        <button class="btn-delete" data-index="${index}">✖</button>
+                    `;
+                    
+                    dom.list.appendChild(li);
+                });
+
+                // ボタンの状態更新（2つ以上で押せるようにする）
+                if (state.options.length >= 2) {
+                    dom.decideBtn.disabled = false;
+                    dom.decideBtn.textContent = '🎲 これで決める！';
+                } else {
+                    dom.decideBtn.disabled = true;
+                    dom.decideBtn.textContent = '選択肢を2つ以上入れてね';
+                }
+            }
+
+            // 選択肢の追加
+            function addOption() {
+                const text = dom.input.value.trim();
+                if (!text) return;
+                
+                // 選択肢が多すぎるとルーレットが見にくくなるため上限を設定
+                if (state.options.length >= 10) {
+                    alert('選択肢は10個までにしよう！迷いすぎだよ！笑');
+                    return;
+                }
+
+                state.options.push({ text: text });
+                dom.input.value = '';
+                
+                saveData();
+                renderList();
+                dom.input.focus(); // 連続入力しやすいようにフォーカスを戻す
+            }
+
+            // 選択肢の削除
+            function deleteOption(index) {
+                state.options.splice(index, 1);
+                saveData();
+                renderList();
+            }
+
+            // 決断アニメーションと結果表示（プロのこだわり演出！）
+            function startRoulette() {
+                if (state.options.length < 2) return;
+
+                // モーダルを表示して初期状態に設定
+                dom.resultOverlay.classList.add('show');
+                dom.resultLabel.textContent = 'シャッフル中...';
+                dom.closeBtn.style.display = 'none';
+                dom.resultText.classList.add('shuffling');
+
+                let count = 0;
+                const maxCount = 20; // 切り替わる回数
+                const speed = 70;    // 切り替わる速度（ミリ秒）
+
+                // シャッフル演出のタイマー
+                const timer = setInterval(() => {
+                    // ランダムな選択肢を表示
+                    const randomIndex = Math.floor(Math.random() * state.options.length);
+                    dom.resultText.textContent = state.options[randomIndex].text;
+                    
+                    count++;
+                    
+                    // 指定回数に達したら決定
+                    if (count >= maxCount) {
+                        clearInterval(timer);
+                        showFinalResult();
+                    }
+                }, speed);
+            }
+
+            // 最終結果の確定と表示
+            function showFinalResult() {
+                // 完全なランダムで1つ決定
+                const winnerIndex = Math.floor(Math.random() * state.options.length);
+                const winnerText = state.options[winnerIndex].text;
+
+                // 演出の切り替え
+                dom.resultText.classList.remove('shuffling');
+                dom.resultLabel.textContent = '🎉 決定しました！ 🎉';
+                dom.resultText.textContent = winnerText;
+                
+                // 少し遅れて「決定！」ボタンを表示（誤タップ防止）
+                setTimeout(() => {
+                    dom.closeBtn.style.display = 'inline-block';
+                }, 500);
+            }
+
+            // イベントリスナー設定
+            function setupEventListeners() {
+                // 追加ボタン
+                dom.addBtn.addEventListener('click', addOption);
+                dom.input.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') addOption();
+                });
+
+                // 削除ボタン（イベント委譲）
+                dom.list.addEventListener('click', (e) => {
+                    if (e.target.classList.contains('btn-delete')) {
+                        const index = parseInt(e.target.getAttribute('data-index'), 10);
+                        deleteOption(index);
+                    }
+                });
+
+                // 決めるボタン
+                dom.decideBtn.addEventListener('click', startRoulette);
+
+                // モーダルを閉じる
+                dom.closeBtn.addEventListener('click', () => {
+                    dom.resultOverlay.classList.remove('show');
+                });
+            }
+
+            // DOM読み込み完了時に実行
+            document.addEventListener('DOMContentLoaded', init);
+        })();
+    </script>
+</body>
+</html>
